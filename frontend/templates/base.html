@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}TA Bill Management System — SITTTR Kalamassery{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <div class="app-wrapper">
+    <aside id="appSidebar" class="app-sidebar no-print">
+      <div class="sidebar-brand">
+        <div class="brand-code">SITTTR Kalamassery</div>
+        <div class="brand-title">TA/DA Bill Management System</div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <ul class="nav flex-column">
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard_page') }}">
+              <i class="bi bi-speedometer2"></i> Dashboard
+            </a>
+          </li>
+          {% if user and user.role == 'teacher' %}
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'new_bill' %}active{% endif %}" href="{{ url_for('bill_new_page') }}">
+              <i class="bi bi-file-earmark-plus"></i> New TA/DA Bill
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'profile' %}active{% endif %}" href="{{ url_for('teacher_profile_page') }}">
+              <i class="bi bi-person-vcard"></i> Teacher Details
+            </a>
+          </li>
+          {% endif %}
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'bills' %}active{% endif %}" href="{{ url_for('bills_list_page') }}">
+              <i class="bi bi-journal-text"></i> {% if user and user.role == 'admin' %}All Submitted Bills{% else %}My TA/DA Bills{% endif %}
+            </a>
+          </li>
+          {% if user and user.role == 'admin' %}
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'new_bill' %}active{% endif %}" href="{{ url_for('bill_new_page') }}">
+              <i class="bi bi-file-earmark-plus"></i> Create TA/DA Bill
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'rates' %}active{% endif %}" href="{{ url_for('admin_rates_page') }}">
+              <i class="bi bi-sliders"></i> TA/DA Rate Settings
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div>
+            <div class="fw-semibold text-white">
+              {% if user and user.is_authenticated_admin %}{{ user.full_name }}{% else %}Teacher Portal{% endif %}
+            </div>
+            <div class="text-info text-uppercase" style="font-size: 0.72rem;">
+              {% if user and user.is_authenticated_admin %}Admin Signed In{% else %}Open Access{% endif %}
+            </div>
+          </div>
+        </div>
+        {% if user and user.is_authenticated_admin %}
+        <a href="{{ url_for('logout_page') }}" class="btn btn-sm btn-outline-light w-100">
+          <i class="bi bi-box-arrow-right me-1"></i> Admin Sign Out
+        </a>
+        {% else %}
+        <a href="{{ url_for('admin_login_page') }}" class="btn btn-sm btn-outline-info w-100">
+          <i class="bi bi-shield-lock me-1"></i> Admin Login
+        </a>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-header no-print">
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" onclick="toggleSidebar()">
+            <i class="bi bi-list"></i>
+          </button>
+          <div>
+            <h6 class="mb-0 fw-bold text-dark">{% block page_heading %}Dashboard{% endblock %}</h6>
+            <small class="text-muted">State Institute of Technical Teachers Training &amp; Research, Kalamassery</small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          {% block header_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main class="app-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

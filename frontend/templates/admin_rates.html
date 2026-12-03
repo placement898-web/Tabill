@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}TA/DA Rate Settings — SITTTR TA Bill System{% endblock %}
+{% block page_heading %}Admin TA/DA Rate Settings{% endblock %}
+
+{% block content %}
+<div class="alert alert-info border-0 shadow-sm mb-3">
+  <i class="bi bi-info-circle-fill me-2"></i>
+  <strong>Configurable Government/Institute Rates:</strong> No official government TA/DA rates are hardcoded.
+  Configure the applicable Fare per KM, Incidental Expenses per KM, and DA Halt Slabs below; all automatic bill calculations read directly from these database settings.
+</div>
+
+<div class="gov-card mb-4">
+  <div class="gov-card-header">
+    <span><i class="bi bi-sliders me-2"></i>Configured TA/DA Rate Rules</span>
+    <button class="btn btn-sm btn-navy" data-bs-toggle="modal" data-bs-target="#newRateModal">
+      <i class="bi bi-plus-circle me-1"></i> Add Rate Rule
+    </button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Key</th>
+          <th>Mode / Label</th>
+          <th>Category</th>
+          <th>Rate Value (₹)</th>
+          <th>Basic Pay Range (₹)</th>
+          <th>Hours Range</th>
+          <th>Active</th>
+          <th class="text-end">Save / Delete</th>
+        </tr>
+      </thead>
+      <tbody id="ratesBody">
+        <tr><td colspan="8" class="text-center text-muted py-4">Loading rates...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Rate Modal -->
+<div class="modal fade" id="newRateModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Add Configurable TA/DA Rate Rule</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="newRateForm">
+        <div class="modal-body row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Rate Key (Unique)</label>
+            <input type="text" class="form-control text-uppercase" id="nrKey" required placeholder="e.g., FARE_RAIL_2AC" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Mode / Slab Name</label>
+            <input type="text" class="form-control" id="nrMode" required placeholder="e.g., Rail (2nd AC)" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Category</label>
+            <select class="form-select" id="nrCategory" required>
+              <option value="fare_per_km">Fare per KM</option>
+              <option value="incidental_per_km">Incidental per KM</option>
+              <option value="da_slab">DA Slab (Duration / Pay)</option>
+              <option value="general">General</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Rate Value (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="nrValue" value="0.00" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Min Basic Pay (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="nrMinPay" value="0" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Max Basic Pay (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="nrMaxPay" value="9999999.99" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Min Hours</label>
+            <input type="number" step="0.5" min="0" class="form-control" id="nrMinHrs" value="0" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Max Hours</label>
+            <input type="number" step="0.5" min="0" class="form-control" id="nrMaxHrs" value="9999" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Description</label>
+            <input type="text" class="form-control" id="nrDesc" placeholder="Applicable rule description" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-navy">Create Rate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  loadRates();
+  document.getElementById("newRateForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiFetch("/api/rates", {
+        method: "POST",
+        body: JSON.stringify({
+          rate_key: document.getElementById("nrKey").value.trim().toUpperCase(),
+          mode_name: document.getElementById("nrMode").value.trim(),
+          category: document.getElementById("nrCategory").value,
+          rate_value: Number(document.getElementById("nrValue").value || 0),
+          min_basic_pay: Number(document.getElementById("nrMinPay").value || 0),
+          max_basic_pay: Number(document.getElementById("nrMaxPay").value || 9999999.99),
+          min_hours: Number(document.getElementById("nrMinHrs").value || 0),
+          max_hours: Number(document.getElementById("nrMaxHrs").value || 9999),
+          description: document.getElementById("nrDesc").value.trim(),
+          is_active: true,
+        }),
+      });
+      bootstrap.Modal.getInstance(document.getElementById("newRateModal")).hide();
+      document.getElementById("newRateForm").reset();
+      showToast("Rate rule added successfully.", "success");
+      loadRates();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+});
+
+async function loadRates() {
+  try {
+    const res = await apiFetch("/api/rates");
+    const body = document.getElementById("ratesBody");
+    const rates = res.rates || [];
+    body.innerHTML = rates.map(r => `
+      <tr data-rate-id="${r.id}">
+        <td><code>${escapeHtml(r.rate_key)}</code></td>
+        <td>
+          <input type="text" class="form-control form-control-sm r-mode" value="${escapeHtml(r.mode_name)}" />
+          <input type="text" class="form-control form-control-sm mt-1 text-muted r-desc" value="${escapeHtml(r.description)}" placeholder="Description" />
+        </td>
+        <td><span class="badge bg-light text-dark border">${escapeHtml(r.category)}</span></td>
+        <td style="width: 120px;">
+          <input type="number" step="0.01" min="0" class="form-control form-control-sm fw-bold r-val" value="${Number(r.rate_value).toFixed(2)}" />
+        </td>
+        <td style="width: 185px;">
+          <div class="input-group input-group-sm">
+            <input type="number" step="1" min="0" class="form-control r-minpay" value="${r.min_basic_pay}" title="Min Basic Pay" />
+            <span class="input-group-text">-</span>
+            <input type="number" step="1" min="0" class="form-control r-maxpay" value="${r.max_basic_pay}" title="Max Basic Pay" />
+          </div>
+        </td>
+        <td style="width: 145px;">
+          <div class="input-group input-group-sm">
+            <input type="number" step="0.5" min="0" class="form-control r-minhrs" value="${r.min_hours}" title="Min Hours" />
+            <span class="input-group-text">-</span>
+            <input type="number" step="0.5" min="0" class="form-control r-maxhrs" value="${r.max_hours}" title="Max Hours" />
+          </div>
+        </td>
+        <td>
+          <div class="form-check form-switch">
+            <input class="form-check-input r-active" type="checkbox" ${r.is_active ? "checked" : ""} />
+          </div>
+        </td>
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-navy" onclick="saveRate(${r.id}, this)"><i class="bi bi-check2"></i> Save</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteRate(${r.id})"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    `).join("");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function saveRate(id, btn) {
+  const tr = btn.closest("tr");
+  try {
+    await apiFetch(`/api/rates/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        mode_name: tr.querySelector(".r-mode").value.trim(),
+        description: tr.querySelector(".r-desc").value.trim(),
+        rate_value: Number(tr.querySelector(".r-val").value || 0),
+        min_basic_pay: Number(tr.querySelector(".r-minpay").value || 0),
+        max_basic_pay: Number(tr.querySelector(".r-maxpay").value || 9999999.99),
+        min_hours: Number(tr.querySelector(".r-minhrs").value || 0),
+        max_hours: Number(tr.querySelector(".r-maxhrs").value || 9999),
+        is_active: tr.querySelector(".r-active").checked,
+      }),
+    });
+    showToast("Rate updated.", "success");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function deleteRate(id) {
+  if (!confirm("Delete this rate rule?")) return;
+  try {
+    await apiFetch(`/api/rates/${id}`, { method: "DELETE" });
+    showToast("Rate deleted.", "success");
+    loadRates();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+</script>
+{% endblock %}

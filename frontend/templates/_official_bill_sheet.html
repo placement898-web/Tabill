@@ -1,0 +1,214 @@
+<div class="bill-scroll-wrapper">
+  <div class="official-bill-sheet" id="officialBillSheet">
+    <div class="bill-inst-title">
+      STATE INSTITUTE OF TECHNICAL TEACHERS TRAINING &amp; RESEARCH, KALAMASSERY
+    </div>
+
+    <div class="bill-course-bar">
+      <div><strong>Course Title:</strong> <span data-preview="course_title">{{ bill.course_title if bill else '' }}</span></div>
+      <div><strong>Course Code:</strong> <span data-preview="course_code">{{ bill.course_code if bill else '' }}</span></div>
+    </div>
+
+    <table class="bill-meta-box">
+      <colgroup>
+        <col style="width: 21%;" />
+        <col style="width: 34%;" />
+        <col style="width: 27%;" />
+        <col style="width: 18%;" />
+      </colgroup>
+      <tbody>
+        <tr>
+          <td rowspan="3">
+            <span class="bill-meta-label">Head Quarters:</span><br />
+            <span class="bill-meta-val" data-preview="head_quarters">{{ bill.head_quarters if bill else '' }}</span>
+          </td>
+          <td>
+            <span class="bill-meta-label">Name in Capital letters:</span>
+            <span class="bill-meta-val" data-preview="name_capital">{{ bill.name_capital if bill else '' }}</span>
+          </td>
+          <td>
+            <span class="bill-meta-label">Basic Pay:</span>
+            <span class="bill-meta-val" data-preview="basic_pay">{% if bill and bill.basic_pay %}₹ {{ "%.2f"|format(bill.basic_pay) }}{% endif %}</span>
+          </td>
+          <td rowspan="3">
+            <span class="bill-meta-label">Allowance:</span><br />
+            <span class="bill-meta-val" data-preview="allowance">{% if bill and bill.allowance %}₹ {{ "%.2f"|format(bill.allowance) }}{% endif %}</span>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <span class="bill-meta-label">Designation:</span>
+            <span class="bill-meta-val" data-preview="designation">{{ bill.designation if bill else '' }}</span>
+          </td>
+          <td>
+            <span class="bill-meta-label">A/C No. &amp; IFSC Code:</span>
+            <span class="bill-meta-val" data-preview="ac_ifsc">{{ bill.ac_ifsc if bill else '' }}</span>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <span class="bill-meta-label">Address:</span>
+            <span class="bill-meta-val" data-preview="address">{{ bill.address if bill else '' }}</span>
+          </td>
+          <td>
+            <span class="bill-meta-label">Bank/Branch :</span>
+            <span class="bill-meta-val" data-preview="bank_branch">{{ bill.bank_branch if bill else '' }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="bill-main-table">
+      <thead>
+        <tr>
+          <th colspan="3">Departure</th>
+          <th colspan="3">Arrival</th>
+          <th rowspan="2" class="th-vertical c-dist"><span class="v-wrap">Distance<br />(KM)</span></th>
+          <th rowspan="2" class="th-vertical c-mode"><span class="v-wrap">Mode of Journey<br />Rail/Road</span></th>
+          <th rowspan="2" class="th-vertical c-fare"><span class="v-wrap">Fare (Rs)</span></th>
+          <th rowspan="2" class="th-vertical c-inc"><span class="v-wrap">Incidental<br />Expenses (Rs)</span></th>
+          <th rowspan="2" class="th-vertical c-da"><span class="v-wrap">DA for<br />halt (Rs)</span></th>
+          <th rowspan="2" class="th-vertical c-tot"><span class="v-wrap">Total<br />Amount (Rs)</span></th>
+          <th rowspan="2" class="th-vertical c-purp"><span class="v-wrap">Purpose of<br />Journey</span></th>
+          <th rowspan="2" class="th-vertical c-rem"><span class="v-wrap">Remarks</span></th>
+        </tr>
+        <tr>
+          <th class="c-dep-st">Station</th>
+          <th class="c-dep-dt">Date</th>
+          <th class="c-dep-tm">Time</th>
+          <th class="c-arr-st">Station</th>
+          <th class="c-arr-dt">Date</th>
+          <th class="c-arr-tm">Time</th>
+        </tr>
+        <tr class="col-num-row">
+          <th>1</th>
+          <th>2</th>
+          <th>3</th>
+          <th>4</th>
+          <th>5</th>
+          <th>6</th>
+          <th>7</th>
+          <th>8</th>
+          <th>9</th>
+          <th>10</th>
+          <th>11</th>
+          <th>12</th>
+          <th>13</th>
+          <th>14</th>
+        </tr>
+      </thead>
+      <tbody id="officialBillTbody">
+        {% if bill %}
+          {% set jlist = bill.journeys or [] %}
+          {% for j in jlist %}
+          <tr>
+            <td>{{ j.departure_station }}</td>
+            <td class="center-cell">{% if j.departure_date %}{{ j.departure_date[8:10] }}-{{ j.departure_date[5:7] }}-{{ j.departure_date[0:4] }}{% endif %}</td>
+            <td class="center-cell">{{ j.departure_time }}</td>
+            <td>{{ j.arrival_station }}</td>
+            <td class="center-cell">{% if j.arrival_date %}{{ j.arrival_date[8:10] }}-{{ j.arrival_date[5:7] }}-{{ j.arrival_date[0:4] }}{% endif %}</td>
+            <td class="center-cell">{{ j.arrival_time }}</td>
+            <td class="num-cell">{{ "%.2f"|format(j.distance_km) }}</td>
+            <td class="center-cell">{{ j.mode_of_journey }}{% if j.no_of_journeys and j.no_of_journeys > 1 %} (x{{ "%g"|format(j.no_of_journeys) }}){% endif %}</td>
+            <td class="num-cell">{{ "%.2f"|format(j.fare_amount) }}</td>
+            <td class="num-cell">{{ "%.2f"|format(j.incidental_expenses) }}</td>
+            <td class="num-cell">{{ "%.2f"|format(j.da_for_halt) }}</td>
+            <td class="num-cell fw-bold">{{ "%.2f"|format(j.total_amount) }}</td>
+            <td>{{ j.purpose_of_journey }}</td>
+            <td>{{ j.remarks }}</td>
+          </tr>
+          {% endfor %}
+          {% set pad_count = 10 - (jlist|length) %}
+          {% if pad_count > 0 %}
+            {% for _ in range(pad_count) %}
+            <tr>
+              <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+              <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+            </tr>
+            {% endfor %}
+          {% endif %}
+          <tr class="total-row">
+            <td>TOTAL</td>
+            <td></td><td></td><td></td><td></td><td></td>
+            <td class="num-cell">{{ "%.2f"|format(bill.total_distance) }}</td>
+            <td></td>
+            <td class="num-cell">{{ "%.2f"|format(bill.total_fare) }}</td>
+            <td class="num-cell">{{ "%.2f"|format(bill.total_incidental) }}</td>
+            <td class="num-cell">{{ "%.2f"|format(bill.total_da) }}</td>
+            <td class="num-cell">{{ "%.2f"|format(bill.grand_total) }}</td>
+            <td></td>
+            <td></td>
+          </tr>
+        {% else %}
+          {% for _ in range(10) %}
+          <tr>
+            <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+          </tr>
+          {% endfor %}
+          <tr class="total-row">
+            <td>TOTAL</td>
+            <td></td><td></td><td></td><td></td><td></td>
+            <td class="num-cell" data-preview="total_distance">0.00</td>
+            <td></td>
+            <td class="num-cell" data-preview="total_fare">0.00</td>
+            <td class="num-cell" data-preview="total_incidental">0.00</td>
+            <td class="num-cell" data-preview="total_da">0.00</td>
+            <td class="num-cell" data-preview="grand_total_cell">0.00</td>
+            <td></td>
+            <td></td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    <div class="bill-cert-section">
+      <div class="bill-cert-line">
+        Certified that I have performed journey from
+        <span class="dotted-fill wide" data-preview="performed_from_1">{{ bill.performed_from_1 if bill else '' }}</span>
+        to <span class="dotted-fill wide" data-preview="performed_to_1">{{ bill.performed_to_1 if bill else '' }}</span>
+        by <span class="dotted-fill short" data-preview="performed_by_1">{{ bill.performed_by_1 if bill else '' }}</span> and
+      </div>
+      <div class="bill-cert-line">
+        From <span class="dotted-fill wide" data-preview="performed_from_2">{{ bill.performed_from_2 if bill else '' }}</span>
+        to <span class="dotted-fill wide" data-preview="performed_to_2">{{ bill.performed_to_2 if bill else '' }}</span>
+        by <span class="dotted-fill short" data-preview="performed_by_2">{{ bill.performed_by_2 if bill else '' }}</span>
+      </div>
+      <div class="bill-cert-line mt-1">
+        Certified that I will perform journey from
+        <span class="dotted-fill wide" data-preview="will_perform_from_1">{{ bill.will_perform_from_1 if bill else '' }}</span>
+        to <span class="dotted-fill wide" data-preview="will_perform_to_1">{{ bill.will_perform_to_1 if bill else '' }}</span>
+        by <span class="dotted-fill short" data-preview="will_perform_by_1">{{ bill.will_perform_by_1 if bill else '' }}</span> and
+      </div>
+      <div class="bill-cert-line">
+        From <span class="dotted-fill wide" data-preview="will_perform_from_2">{{ bill.will_perform_from_2 if bill else '' }}</span>
+        to <span class="dotted-fill wide" data-preview="will_perform_to_2">{{ bill.will_perform_to_2 if bill else '' }}</span>
+        by <span class="dotted-fill short" data-preview="will_perform_by_2">{{ bill.will_perform_by_2 if bill else '' }}</span>
+      </div>
+
+      <div class="bill-receipt-row">
+        <div class="bill-receipt-text">
+          Received from the Joint Director, State Institute of Technical Teachers Training &amp;<br />
+          Research, Kalamassery An amount of ₹
+          <span class="dotted-fill short" data-preview="grand_total">{{ "%.2f"|format(bill.grand_total) if bill else '0.00' }}</span>/-
+          (Rupees <span class="dotted-fill wide" data-preview="amount_in_words">{{ bill.amount_in_words if bill else 'Zero' }}</span> only) being<br />
+          My TA &amp; DA for attending the Faculty Development Programme mentioned above.
+        </div>
+        <div class="bill-officer-sig">
+          <span>Signature of the Officer:</span>
+          <span class="sig-box sig-box-officer"></span>
+        </div>
+      </div>
+
+      <div class="bill-bottom-sigs">
+        <div class="bill-bottom-left">
+          <span>Signature:</span>
+          <span class="sig-box sig-box-teacher"></span>
+        </div>
+        <div class="bill-bottom-right">
+          <span>Signature of Joint Director:</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

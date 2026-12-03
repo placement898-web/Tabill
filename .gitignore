@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.mysql_data/
+*.log
+.app_tunnel.log
+.env
+.venv/
+venv/

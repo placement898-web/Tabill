@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Teacher Details — SITTTR TA Bill System{% endblock %}
+{% block page_heading %}Teacher Details Form{% endblock %}
+
+{% block content %}
+<div class="gov-card">
+  <div class="gov-card-header">
+    <span><i class="bi bi-person-vcard me-2"></i>Default Teacher &amp; Bank Details (Auto-loaded into new TA/DA Bills)</span>
+  </div>
+  <div class="card-body p-4">
+    <form id="teacherProfileForm" class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label fw-semibold" for="course_title">Course Title</label>
+        <input type="text" class="form-control" id="course_title" placeholder="Faculty Development Programme title" required />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="course_code">Course Code</label>
+        <input type="text" class="form-control" id="course_code" placeholder="e.g., FDP-2026-01" required />
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="head_quarters">Head Quarters</label>
+        <input type="text" class="form-control" id="head_quarters" placeholder="e.g., Thrissur" required />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="name_capital">Name in Capital Letters</label>
+        <input type="text" class="form-control text-uppercase" id="name_capital" placeholder="FULL NAME IN CAPITALS" required />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="designation">Designation</label>
+        <input type="text" class="form-control" id="designation" placeholder="e.g., Lecturer / Assistant Professor" required />
+      </div>
+
+      <div class="col-md-12">
+        <label class="form-label fw-semibold" for="address">Address</label>
+        <textarea class="form-control" id="address" rows="2" placeholder="Official / residential address" required></textarea>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label fw-semibold" for="basic_pay">Basic Pay (₹)</label>
+        <input type="number" step="0.01" min="0" class="form-control" id="basic_pay" required />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold" for="allowance">Allowance (₹)</label>
+        <input type="number" step="0.01" min="0" class="form-control" id="allowance" value="0.00" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold" for="ac_ifsc">A/C No. &amp; IFSC Code</label>
+        <input type="text" class="form-control" id="ac_ifsc" placeholder="Account No / IFSC" required />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold" for="bank_branch">Bank/Branch</label>
+        <input type="text" class="form-control" id="bank_branch" placeholder="Bank name &amp; branch" required />
+      </div>
+
+      <div class="col-12 pt-2">
+        <button type="submit" class="btn btn-navy px-4">
+          <i class="bi bi-save me-1"></i> Save Teacher Details
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const res = await apiFetch("/api/teacher/profile");
+    const p = res.profile;
+    for (const key of ["course_title", "course_code", "head_quarters", "name_capital", "designation", "address", "basic_pay", "allowance", "ac_ifsc", "bank_branch"]) {
+      const el = document.getElementById(key);
+      if (el) el.value = p[key] ?? "";
+    }
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+
+  document.getElementById("teacherProfileForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      course_title: document.getElementById("course_title").value.trim(),
+      course_code: document.getElementById("course_code").value.trim(),
+      head_quarters: document.getElementById("head_quarters").value.trim(),
+      name_capital: document.getElementById("name_capital").value.trim().toUpperCase(),
+      designation: document.getElementById("designation").value.trim(),
+      address: document.getElementById("address").value.trim(),
+      basic_pay: Number(document.getElementById("basic_pay").value || 0),
+      allowance: Number(document.getElementById("allowance").value || 0),
+      ac_ifsc: document.getElementById("ac_ifsc").value.trim(),
+      bank_branch: document.getElementById("bank_branch").value.trim(),
+    };
+    try {
+      const res = await apiFetch("/api/teacher/profile", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      showToast(res.message, "success");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+});
+</script>
+{% endblock %}

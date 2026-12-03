@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block title %}{% if bill_id %}Edit TA/DA Bill{% else %}New TA/DA Bill{% endif %} — SITTTR{% endblock %}
+{% block page_heading %}{% if bill_id %}Edit TA/DA Bill{% else %}Create New TA/DA Bill{% endif %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/official_bill.css') }}" />
+{% endblock %}
+
+{% block header_actions %}
+  <a href="{{ url_for('bills_list_page') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Bills
+  </a>
+  <button type="button" class="btn btn-sm btn-outline-primary" onclick="saveBill('draft')">
+    <i class="bi bi-save me-1"></i> Save Draft
+  </button>
+  <button type="button" class="btn btn-sm btn-navy" onclick="saveBill('submit')">
+    <i class="bi bi-send me-1"></i> Submit Bill
+  </button>
+  {% if bill_id %}
+  <button type="button" class="btn btn-sm btn-outline-dark" onclick="window.print()">
+    <i class="bi bi-printer me-1"></i> PRINT
+  </button>
+  <a href="/api/bills/{{ bill_id }}/pdf" class="btn btn-sm btn-success">
+    <i class="bi bi-file-earmark-pdf me-1"></i> DOWNLOAD PDF
+  </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<input type="hidden" id="editingBillId" value="{{ bill_id if bill_id else '' }}" />
+
+<!-- Section 1: Teacher & Course Details -->
+<div class="gov-card mb-3 no-print">
+  <div class="gov-card-header">
+    <span><i class="bi bi-person-lines-fill me-2"></i>1. Course &amp; Teacher Details</span>
+    <span class="badge bg-light text-dark border" id="billNoBadge">New Bill</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold" for="course_title">Course Title *</label>
+        <input type="text" class="form-control form-control-sm" id="course_title" placeholder="Faculty Development Programme title" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="course_code">Course Code *</label>
+        <input type="text" class="form-control form-control-sm" id="course_code" placeholder="e.g., FDP-2026-01" />
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold" for="head_quarters">Head Quarters *</label>
+        <input type="text" class="form-control form-control-sm" id="head_quarters" placeholder="e.g., Thrissur" />
+      </div>
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold" for="name_capital">Name in Capital Letters *</label>
+        <input type="text" class="form-control form-control-sm text-uppercase" id="name_capital" placeholder="FULL NAME IN CAPITALS" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="designation">Designation *</label>
+        <input type="text" class="form-control form-control-sm" id="designation" placeholder="e.g., Lecturer in Computer Engg" />
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="address">Address *</label>
+        <input type="text" class="form-control form-control-sm" id="address" placeholder="Official / residential address" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold" for="basic_pay">Basic Pay (₹) *</label>
+        <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="basic_pay" value="0.00" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold" for="allowance">Allowance (₹)</label>
+        <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="allowance" value="0.00" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold" for="ac_ifsc">A/C No. &amp; IFSC Code *</label>
+        <input type="text" class="form-control form-control-sm" id="ac_ifsc" placeholder="123456 / SBIN000..." />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold" for="bank_branch">Bank/Branch *</label>
+        <input type="text" class="form-control form-control-sm" id="bank_branch" placeholder="SBI Kalamassery" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 2: Journey Details CRUD Table -->
+<div class="gov-card mb-3 no-print">
+  <div class="gov-card-header">
+    <span><i class="bi bi-signpost-split me-2"></i>2. Journey Details (14-Column Data Entry &amp; Auto Calculation)</span>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="recalculateAllJourneys()">
+        <i class="bi bi-arrow-repeat me-1"></i> Recalculate Rates
+      </button>
+      <button type="button" class="btn btn-sm btn-navy" id="addJourneyBtn" onclick="openJourneyModal()">
+        <i class="bi bi-plus-lg me-1"></i> ADD JOURNEY
+      </button>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div id="rateStatusBanner" class="px-3 py-2 bg-light border-bottom small text-muted">
+      Loading configured TA/DA rates...
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>Departure (Stn / Date / Time)</th>
+            <th>Arrival (Stn / Date / Time)</th>
+            <th>Dist (KM)</th>
+            <th>Mode / Journeys</th>
+            <th class="text-end">Fare (₹)</th>
+            <th class="text-end">Incidental (₹)</th>
+            <th class="text-end">DA (₹)</th>
+            <th class="text-end">Total (₹)</th>
+            <th>Purpose &amp; Remarks</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="editorJourneysBody">
+          <tr><td colspan="11" class="text-center text-muted py-4">No journey rows added yet. Click <strong>ADD JOURNEY</strong> to add your first leg.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Section 3: Journey Certification Details -->
+<div class="gov-card mb-3 no-print">
+  <div class="gov-card-header">
+    <span><i class="bi bi-patch-check me-2"></i>3. Journey Certification Details</span>
+    <button type="button" class="btn btn-sm btn-outline-primary" onclick="autoFillCertification()">
+      Auto-fill from Journey Rows
+    </button>
+  </div>
+  <div class="card-body">
+    <div class="row g-2 mb-2 align-items-center">
+      <div class="col-12 small fw-semibold text-primary">Performed Journey (Onward / Leg 1 &amp; Leg 2)</div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="performed_from_1" placeholder="Performed from (Station 1)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="performed_to_1" placeholder="to (Station 2)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="performed_by_1" placeholder="by (Mode e.g., Rail/Bus)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="performed_from_2" placeholder="And From (optional)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="performed_to_2" placeholder="to (optional)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="performed_by_2" placeholder="by (optional)" /></div>
+    </div>
+    <div class="row g-2 align-items-center mt-2">
+      <div class="col-12 small fw-semibold text-primary">Will Perform Journey (Return / Leg 1 &amp; Leg 2)</div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="will_perform_from_1" placeholder="Will perform from (Station 1)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="will_perform_to_1" placeholder="to (Station 2)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="will_perform_by_1" placeholder="by (Mode e.g., Rail/Bus)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="will_perform_from_2" placeholder="And From (optional)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="will_perform_to_2" placeholder="to (optional)" /></div>
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="will_perform_by_2" placeholder="by (optional)" /></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 4: Live Official A4 Landscape Preview -->
+<div class="gov-card mb-3">
+  <div class="gov-card-header no-print">
+    <span><i class="bi bi-file-earmark-text me-2"></i>4. Live Official A4 Landscape Bill Preview</span>
+    <span class="small text-muted">Matches official SITTTR Kalamassery TA/DA format</span>
+  </div>
+  <div class="card-body p-2">
+    {% include "_official_bill_sheet.html" %}
+  </div>
+</div>
+
+<!-- Add / Edit Journey Modal -->
+<div class="modal fade no-print" id="journeyModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="journeyModalTitle">Add Journey Entry</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="journeyForm">
+        <input type="hidden" id="jEditIndex" value="-1" />
+        <div class="modal-body row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="jDepStation">1. Departure Station *</label>
+            <input type="text" class="form-control form-control-sm" id="jDepStation" required placeholder="e.g., Thrissur" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jDepDate">2. Departure Date *</label>
+            <input type="date" class="form-control form-control-sm" id="jDepDate" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jDepTime">3. Departure Time *</label>
+            <input type="time" class="form-control form-control-sm" id="jDepTime" required />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="jArrStation">4. Arrival Station *</label>
+            <input type="text" class="form-control form-control-sm" id="jArrStation" required placeholder="e.g., Kalamassery" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jArrDate">5. Arrival Date *</label>
+            <input type="date" class="form-control form-control-sm" id="jArrDate" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jArrTime">6. Arrival Time *</label>
+            <input type="time" class="form-control form-control-sm" id="jArrTime" required />
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="jDistance">7. Distance (KM) *</label>
+            <div class="input-group input-group-sm">
+              <input type="number" step="0.01" min="0" class="form-control" id="jDistance" value="0.00" required />
+              <button class="btn btn-outline-primary" type="button" id="calcDistanceBtn" onclick="lookupDistance()">
+                <i class="bi bi-geo-alt"></i> Auto
+              </button>
+            </div>
+            <div class="form-text" id="distanceMsg">Click Auto or enter KM manually.</div>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="jMode">8. Mode of Journey (Rail/Road) *</label>
+            <input type="text" list="modeOptionsList" class="form-control form-control-sm" id="jMode" required placeholder="e.g., Rail or Road (Bus)" />
+            <datalist id="modeOptionsList">
+              <option value="Rail"></option>
+              <option value="Road (Bus)"></option>
+              <option value="Road (Own Vehicle)"></option>
+              <option value="Road (Taxi/Auto)"></option>
+            </datalist>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="jNoJourneys">9. No. of Journey / Mileage</label>
+            <input type="number" step="0.5" min="1" class="form-control form-control-sm" id="jNoJourneys" value="1" />
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jFare">10. Fare (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="jFare" value="0.00" />
+            <div class="form-check mt-1">
+              <input class="form-check-input" type="checkbox" id="jFareManual" />
+              <label class="form-check-label small" for="jFareManual">Manual Fare Override</label>
+            </div>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jIncidental">11. Incidental Expenses (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="jIncidental" value="0.00" />
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jDa">12. DA for Halt (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="jDa" value="0.00" />
+            <div class="form-check mt-1">
+              <input class="form-check-input" type="checkbox" id="jDaManual" />
+              <label class="form-check-label small" for="jDaManual">Manual DA Override</label>
+            </div>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="jTotal">13. Total Amount (₹)</label>
+            <input type="text" class="form-control form-control-sm fw-bold bg-light" id="jTotal" readonly value="0.00" />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="jPurpose">14a. Purpose of Journey</label>
+            <input type="text" class="form-control form-control-sm" id="jPurpose" placeholder="e.g., Attending FDP at SITTTR" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="jRemarks">14b. Remarks</label>
+            <input type="text" class="form-control form-control-sm" id="jRemarks" placeholder="Ticket / PNR / halt details" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-navy">Save Journey Row</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/bill_editor.js') }}"></script>
+{% endblock %}

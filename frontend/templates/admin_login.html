@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — TA Bill Management System | SITTTR Kalamassery</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
+</head>
+<body class="login-page-bg">
+  <div class="login-card row g-0" style="max-width: 820px;">
+    <div class="col-lg-5 login-banner d-flex flex-column justify-content-between">
+      <div>
+        <span class="badge bg-light text-dark mb-3 px-3 py-2 fw-semibold">ADMINISTRATION</span>
+        <h4 class="fw-bold mb-2">State Institute of Technical Teachers Training &amp; Research</h4>
+        <p class="text-info mb-4">Kalamassery, Kerala</p>
+        <p class="small opacity-75">
+          Administrator &amp; Joint Director sign-in to review submitted TA/DA bills, approve or reject claims,
+          view total expenditure, and configure official TA/DA rates.
+        </p>
+      </div>
+      <div class="border-top border-light border-opacity-25 pt-3 small">
+        <div class="fw-semibold mb-1"><i class="bi bi-shield-lock me-1"></i> Default Admin Setup Login</div>
+        <div class="opacity-75">Username: <code>admin</code> &nbsp;|&nbsp; Password: <code>Admin@123</code></div>
+      </div>
+    </div>
+
+    <div class="col-lg-7 p-4 p-md-5 bg-white">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h5 class="fw-bold text-dark mb-1"><i class="bi bi-shield-check me-2 text-primary"></i>Admin Sign In</h5>
+          <p class="text-muted small mb-0">Authorized administrators only.</p>
+        </div>
+        <a href="{{ url_for('dashboard_page') }}" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-arrow-left me-1"></i> Teacher Portal
+        </a>
+      </div>
+
+      <div id="authAlert" class="alert d-none" role="alert"></div>
+
+      <form id="adminLoginForm" class="mt-3">
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="loginUsername">Admin Username</label>
+          <input type="text" class="form-control" id="loginUsername" required autocomplete="username" placeholder="Enter admin username" />
+        </div>
+        <div class="mb-4">
+          <label class="form-label fw-semibold" for="loginPassword">Password</label>
+          <input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" placeholder="Enter password" />
+        </div>
+        <button type="submit" class="btn btn-navy w-100 py-2 fw-semibold">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Sign In as Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+    const authAlert = document.getElementById("authAlert");
+    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authAlert.classList.add("d-none");
+      try {
+        const res = await apiFetch("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            username: document.getElementById("loginUsername").value.trim(),
+            password: document.getElementById("loginPassword").value,
+          }),
+        });
+        window.location.href = res.redirect || "/dashboard";
+      } catch (err) {
+        authAlert.className = "alert alert-danger";
+        authAlert.textContent = err.message;
+        authAlert.classList.remove("d-none");
+      }
+    });
+  </script>
+</body>
+</html>

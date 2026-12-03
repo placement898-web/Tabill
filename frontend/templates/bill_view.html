@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Official TA/DA Bill — {{ bill.bill_number }}{% endblock %}
+{% block page_heading %}Official TA/DA Bill ({{ bill.bill_number }}){% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/official_bill.css') }}" />
+{% endblock %}
+
+{% block header_actions %}
+  <a href="{{ url_for('bills_list_page') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back
+  </a>
+  {% if user.role == 'admin' or bill.status in ['draft', 'rejected'] %}
+  <a href="{{ url_for('bill_edit_page', bill_id=bill.id) }}" class="btn btn-sm btn-outline-dark">
+    <i class="bi bi-pencil me-1"></i> Edit Bill
+  </a>
+  {% endif %}
+  <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.print()">
+    <i class="bi bi-printer me-1"></i> PRINT
+  </button>
+  <a href="/api/bills/{{ bill.id }}/pdf" class="btn btn-sm btn-navy">
+    <i class="bi bi-file-earmark-pdf me-1"></i> DOWNLOAD PDF
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="gov-card mb-3 no-print">
+  <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <span class="fw-bold me-2">Bill No: {{ bill.bill_number }}</span>
+      <span class="status-badge status-{{ bill.status }}">
+        {% if bill.status == 'submitted' %}Pending Approval{% else %}{{ bill.status|capitalize }}{% endif %}
+      </span>
+      {% if bill.admin_remarks %}
+      <div class="small text-muted mt-1"><strong>Admin Remarks:</strong> {{ bill.admin_remarks }}</div>
+      {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      {% if user.role != 'admin' and bill.status in ['draft', 'rejected'] %}
+      <button class="btn btn-sm btn-warning fw-semibold" onclick="submitThisBill({{ bill.id }})">
+        <i class="bi bi-send me-1"></i> Submit for Approval
+      </button>
+      {% endif %}
+      {% if user.role == 'admin' and bill.status == 'submitted' %}
+      <button class="btn btn-sm btn-success" onclick="approveThisBill({{ bill.id }})">
+        <i class="bi bi-check-lg me-1"></i> Approve Bill
+      </button>
+      <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#viewRejectModal">
+        <i class="bi bi-x-lg me-1"></i> Reject Bill
+      </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% include "_official_bill_sheet.html" %}
+
+{% if bill.approvals %}
+<div class="gov-card mt-3 no-print">
+  <div class="gov-card-header">
+    <span><i class="bi bi-clock-history me-2"></i>Bill History &amp; Audit Trail</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Date &amp; Time</th>
+          <th>Action</th>
+          <th>By</th>
+          <th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in bill.approvals %}
+        <tr>
+          <td>{{ a.created_at }}</td>
+          <td class="text-uppercase fw-semibold">{{ a.action }}</td>
+          <td>{{ a.acted_by_name }}</td>
+          <td>{{ a.remarks }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if user.role == 'admin' %}
+<div class="modal fade no-print" id="viewRejectModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Reject TA/DA Bill</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label fw-semibold" for="viewRejectRemarks">Rejection Remarks</label>
+        <textarea class="form-control" id="viewRejectRemarks" rows="3" placeholder="Reason for rejection..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" onclick="rejectThisBill({{ bill.id }})">Reject Bill</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function submitThisBill(id) {
+  try {
+    const res = await apiFetch(`/api/bills/${id}/submit`, { method: "POST" });
+    showToast(res.message, "success");
+    setTimeout(() => window.location.reload(), 600);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function approveThisBill(id) {
+  if (!confirm("Approve this TA/DA bill?")) return;
+  try {
+    const res = await apiFetch(`/api/bills/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ remarks: "Approved by Admin" }),
+    });
+    showToast(res.message, "success");
+    setTimeout(() => window.location.reload(), 600);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function rejectThisBill(id) {
+  const remarks = document.getElementById("viewRejectRemarks").value.trim();
+  if (!remarks) {
+    showToast("Rejection remarks are required.", "warning");
+    return;
+  }
+  try {
+    const res = await apiFetch(`/api/bills/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ remarks }),
+    });
+    showToast(res.message, "success");
+    setTimeout(() => window.location.reload(), 600);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+</script>
+{% endblock %}
