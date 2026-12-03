@@ -38,15 +38,28 @@ if ! can_connect_mysql; then
   SOCKET_PATH="${DATA_DIR}/mysql.sock"
   LOCAL_PORT="${MYSQL_LOCAL_PORT:-3307}"
 
-  if [ ! -d "${DATA_DIR}/mysql" ]; then
+  if [ ! -f "${DATA_DIR}/.initialized" ]; then
     echo "Initializing local MySQL data directory at ${DATA_DIR}..."
+    rm -rf "$DATA_DIR"
     mkdir -p "$DATA_DIR"
     mysqld --no-defaults --initialize-insecure --datadir="$DATA_DIR" --log-error="${DATA_DIR}/error.log"
+    touch "${DATA_DIR}/.initialized"
   fi
 
   if ! mysqladmin ping --socket="$SOCKET_PATH" --silent 2>/dev/null; then
+    LOCAL_PORT="$(python3 -c "import socket
+for p in [int('${LOCAL_PORT}'), 3308, 3309, 3310, 0]:
+    s = socket.socket()
+    try:
+        s.bind(('127.0.0.1', p))
+        print(s.getsockname()[1])
+        s.close()
+        break
+    except OSError:
+        s.close()
+")"
     echo "Starting local MySQL server on port ${LOCAL_PORT} (socket: ${SOCKET_PATH})..."
-    mysqld --no-defaults --datadir="$DATA_DIR" --port="$LOCAL_PORT" --socket="$SOCKET_PATH" --pid-file="${DATA_DIR}/mysql.pid" --log-error="${DATA_DIR}/error.log" --daemonize
+    mysqld --no-defaults --mysqlx=OFF --datadir="$DATA_DIR" --port="$LOCAL_PORT" --socket="$SOCKET_PATH" --pid-file="${DATA_DIR}/mysql.pid" --log-error="${DATA_DIR}/error.log" --daemonize
     for _ in $(seq 1 25); do
       if mysqladmin ping --socket="$SOCKET_PATH" --silent 2>/dev/null; then
         break

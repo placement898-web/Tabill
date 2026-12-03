@@ -65,19 +65,22 @@ ta/
 pip3 install -r backend/requirements.txt
 ```
 
-### 2. Configure MySQL
+### 2. Configure MySQL & Environment Variables
 Import `database/schema.sql` into your MySQL server (or let `backend/app.py` initialize it automatically on startup):
 ```bash
 mysql -u root -p < database/schema.sql
 ```
 
-Set environment variables if your MySQL credentials differ from defaults (`127.0.0.1:3306`, user `root`, empty password, database `sitttr_ta_bill`):
+Optional environment variables:
 ```bash
 export MYSQL_HOST=127.0.0.1
 export MYSQL_PORT=3306
 export MYSQL_USER=root
 export MYSQL_PASSWORD=your_password
 export MYSQL_DB=sitttr_ta_bill
+
+# Optional: Google Maps Routes & Places API key (falls back to OpenStreetMap Nominatim + OSRM if unset)
+export GOOGLE_MAPS_API_KEY=your_google_maps_api_key
 ```
 
 ### 3. Run the Application

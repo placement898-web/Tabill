@@ -138,7 +138,10 @@ class BottomCertificationBlock(Flowable):
         c.drawString(2, y, "Received from the Joint Director, State Institute of Technical Teachers Training &")
 
         y -= 12
-        amt_str = f"{float(b.get('grand_total') or 0):.2f}"
+        payable_val = b.get("final_payable_amount")
+        if payable_val is None or payable_val == "":
+            payable_val = b.get("grand_total") or 0
+        amt_str = f"{float(payable_val):.2f}"
         words_str = b.get("amount_in_words") or ""
         x = 2
         lead = f"Research, Kalamassery An amount of {self.rupee_sym} "
@@ -155,8 +158,12 @@ class BottomCertificationBlock(Flowable):
         c.drawString(x, y, "/- (Rupees")
         x += c.stringWidth("/- (Rupees", self.font_reg, 8) + 4
         c.setFont(self.font_bold, 8)
-        first_words = words_str[:38]
-        rest_words = words_str[38:]
+        if len(words_str) > 38 and " " in words_str[:39]:
+            first_words, rest_words = words_str[:39].rsplit(" ", 1)
+            rest_words = (rest_words + words_str[39:]).strip()
+        else:
+            first_words = words_str[:38]
+            rest_words = words_str[38:].strip()
         c.drawString(x + 2, y + 1, first_words)
         c.setDash(1, 1.5)
         c.line(x, y - 1.5, 420, y - 1.5)
@@ -372,6 +379,8 @@ def generate_ta_bill_pdf(bill: dict) -> io.BytesIO:
         nj = float(j.get("no_of_journeys") or 1)
         if nj > 1:
             mode_text = f"{mode_text} (x{nj:g})"
+        if j.get("trip_type") == "round_trip":
+            mode_text = f"{mode_text} (RT x2)"
         table_rows.append([
             Paragraph(j.get("departure_station", ""), p_cell),
             Paragraph(_fmt_date_dmy(j.get("departure_date", "")), p_cell_center),
@@ -406,7 +415,8 @@ def generate_ta_bill_pdf(bill: dict) -> io.BytesIO:
     ]
     table_rows.append(total_row)
 
-    row_heights = [16, 36, 13] + [17] * (len(table_rows) - 4) + [17]
+    empty_pad_count = max(0, min_display_rows - len(journeys))
+    row_heights = [16, 36, 13] + [None] * len(journeys) + [16] * empty_pad_count + [17]
     # Keep header rows repeating if multi-page overflow ever happens
     main_tbl = Table(table_rows, colWidths=col_widths, rowHeights=row_heights, repeatRows=3)
 
@@ -430,7 +440,23 @@ def generate_ta_bill_pdf(bill: dict) -> io.BytesIO:
 
     main_tbl.setStyle(TableStyle(style_cmds))
     story.append(main_tbl)
-    story.append(Spacer(1, 5))
+
+    other_allow = float(bill.get("other_allowances") or 0)
+    ded_amt = float(bill.get("deductions") or 0)
+    if other_allow > 0 or ded_amt > 0:
+        final_pay = float(bill.get("final_payable_amount") or bill.get("grand_total") or 0)
+        story.append(Spacer(1, 2))
+        story.append(
+            Paragraph(
+                f"<b>Travel Total:</b> {rupee_sym} {float(bill.get('grand_total') or 0):.2f} &nbsp;|&nbsp; "
+                f"<b>Other Allowances:</b> +{rupee_sym} {other_allow:.2f} &nbsp;|&nbsp; "
+                f"<b>Deductions:</b> -{rupee_sym} {ded_amt:.2f} &nbsp;|&nbsp; "
+                f"<b>Final Payable:</b> {rupee_sym} {final_pay:.2f}",
+                p_meta,
+            )
+        )
+
+    story.append(Spacer(1, 4))
 
     # 5. Bottom Certification & Signatures
     story.append(BottomCertificationBlock(bill, usable_w, _FONT_REGULAR, _FONT_BOLD, rupee_sym))

@@ -28,8 +28,21 @@ def get_connection():
     return pymysql.connect(**_connect_params(include_db=True))
 
 
+def _ensure_column(cur, table_name, column_name, column_def):
+    cur.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = %s
+        """,
+        (Config.MYSQL_DB, table_name, column_name),
+    )
+    if cur.fetchone()["cnt"] == 0:
+        cur.execute(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_def}")
+
+
 def init_database():
-    """Create schema if needed and ensure default admin user exists."""
+    """Create schema if needed, apply safe column upgrades, and ensure default users exist."""
     schema_path = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "database",
@@ -50,7 +63,6 @@ def init_database():
         raise
     try:
         with conn.cursor() as cur:
-            # Execute semicolon-separated statements safely
             statements = []
             buffer = []
             for line in sql_text.splitlines():
@@ -63,6 +75,28 @@ def init_database():
                     buffer = []
             for stmt in statements:
                 cur.execute(stmt)
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Ensure new columns exist if upgrading an older database instance
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            _ensure_column(cur, "ta_bills", "teacher_id", "INT NULL")
+            _ensure_column(cur, "ta_bills", "employee_id", "VARCHAR(60) NOT NULL DEFAULT ''")
+            _ensure_column(cur, "ta_bills", "department", "VARCHAR(150) NOT NULL DEFAULT ''")
+            _ensure_column(
+                cur,
+                "ta_bills",
+                "institution_name",
+                "VARCHAR(255) NOT NULL DEFAULT 'Government Polytechnic College, Kodumbu, Palakkad, Kerala, India'",
+            )
+            _ensure_column(cur, "ta_bills", "approved_rate_per_km", "DECIMAL(10, 2) NOT NULL DEFAULT 0.00")
+            _ensure_column(cur, "ta_bills", "other_allowances", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00")
+            _ensure_column(cur, "ta_bills", "deductions", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00")
+            _ensure_column(cur, "ta_bills", "final_payable_amount", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00")
+            _ensure_column(cur, "ta_bills", "bill_date", "DATE NULL")
         conn.commit()
     finally:
         conn.close()
@@ -94,7 +128,7 @@ def ensure_default_users():
                     INSERT INTO users (username, email, password_hash, full_name, role, is_active)
                     VALUES (%s, %s, %s, %s, 'teacher', 1)
                     """,
-                    ("teacher_portal", "teacher@sitttrkerala.ac.in", pw_hash, "Teacher / Faculty Portal"),
+                    ("teacher_portal", "teacher@gptcpalakkad.ac.in", pw_hash, "Teacher / Faculty Portal"),
                 )
         conn.commit()
     finally:

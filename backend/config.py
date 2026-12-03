@@ -16,7 +16,16 @@ class Config:
     MYSQL_DB = os.environ.get("MYSQL_DB", "sitttr_ta_bill")
     MYSQL_UNIX_SOCKET = os.environ.get("MYSQL_UNIX_SOCKET", "")
 
-    # Distance lookup settings (OpenStreetMap Nominatim + OSRM)
-    DISTANCE_API_TIMEOUT = float(os.environ.get("DISTANCE_API_TIMEOUT", "4.5"))
+    # Default Starting Institution Location
+    DEFAULT_ORIGIN = os.environ.get(
+        "DEFAULT_ORIGIN",
+        "Government Polytechnic College, Kodumbu, Palakkad, Kerala, India",
+    )
+
+    # Routing & Geocoding API settings (kept strictly on backend)
+    GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+    GOOGLE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+    GOOGLE_PLACES_AUTOCOMPLETE_URL = "https://places.googleapis.com/v1/places:autocomplete"
+    DISTANCE_API_TIMEOUT = float(os.environ.get("DISTANCE_API_TIMEOUT", "5.0"))
     NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
     OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org/route/v1/driving")

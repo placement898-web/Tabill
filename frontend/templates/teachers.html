@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Teacher Profiles — TA Bill Management System{% endblock %}
+{% block page_heading %}Teacher Management{% endblock %}
+
+{% block header_actions %}
+  <button type="button" class="btn btn-sm btn-navy" onclick="openTeacherModal()">
+    <i class="bi bi-person-plus me-1"></i> Add Teacher Profile
+  </button>
+{% endblock %}
+
+{% block content %}
+<div class="gov-card mb-3">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold mb-1" for="teacherSearch">Search Teacher by Name, Employee ID, or Department</label>
+        <input type="text" class="form-control" id="teacherSearch" placeholder="Search teachers..." />
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-navy w-100" type="button" onclick="loadTeachers()">
+          <i class="bi bi-search me-1"></i> Search
+        </button>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-outline-secondary w-100" type="button" onclick="document.getElementById('teacherSearch').value=''; loadTeachers();">
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="gov-card">
+  <div class="gov-card-header">
+    <span><i class="bi bi-people me-2"></i>Saved Teacher Profiles</span>
+    <span class="small text-muted">Select any teacher to auto-fill future TA/DA bills</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Employee ID</th>
+          <th>Teacher Name</th>
+          <th>Designation &amp; Department</th>
+          <th>Institution &amp; HQ</th>
+          <th>Basic Pay</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="teachersTableBody">
+        <tr><td colspan="6" class="text-center text-muted py-4">Loading teacher profiles...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add / Edit Teacher Modal -->
+<div class="modal fade" id="teacherModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="teacherModalTitle">Add Teacher Profile</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="teacherForm">
+        <input type="hidden" id="tEditId" value="" />
+        <div class="modal-body row g-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="tEmpId">Employee ID *</label>
+            <input type="text" class="form-control form-control-sm" id="tEmpId" required placeholder="e.g., PEN-123456" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="tName">Teacher Name *</label>
+            <input type="text" class="form-control form-control-sm" id="tName" required placeholder="Full Name" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="tNameCapital">Name in Capital Letters *</label>
+            <input type="text" class="form-control form-control-sm text-uppercase" id="tNameCapital" required placeholder="FULL NAME" />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="tDesignation">Designation *</label>
+            <input type="text" class="form-control form-control-sm" id="tDesignation" required placeholder="e.g., Lecturer in Computer Engineering" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="tDepartment">Department *</label>
+            <input type="text" class="form-control form-control-sm" id="tDepartment" required placeholder="e.g., Computer Engineering" />
+          </div>
+
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold" for="tInstitution">Institution Name *</label>
+            <input type="text" class="form-control form-control-sm" id="tInstitution" required value="{{ default_origin }}" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="tHq">Head Quarters</label>
+            <input type="text" class="form-control form-control-sm" id="tHq" value="Palakkad" />
+          </div>
+
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold" for="tCourseTitle">Default Course / FDP Title</label>
+            <input type="text" class="form-control form-control-sm" id="tCourseTitle" placeholder="Optional default course title" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="tCourseCode">Default Course Code</label>
+            <input type="text" class="form-control form-control-sm" id="tCourseCode" placeholder="Optional course code" />
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="tBasicPay">Basic Pay (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="tBasicPay" value="0.00" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="tAllowance">Allowance (₹)</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="tAllowance" value="0.00" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="tAcIfsc">A/C No. &amp; IFSC Code</label>
+            <input type="text" class="form-control form-control-sm" id="tAcIfsc" placeholder="A/C / IFSC" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="tBankBranch">Bank/Branch</label>
+            <input type="text" class="form-control form-control-sm" id="tBankBranch" placeholder="Bank & Branch" />
+          </div>
+
+          <div class="col-12">
+            <label class="form-label small fw-semibold" for="tAddress">Address</label>
+            <textarea class="form-control form-control-sm" id="tAddress" rows="2" placeholder="Official or residential address"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-navy">Save Teacher Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const DEFAULT_INST = {{ default_origin|tojson }};
+let teacherModal;
+let cachedTeachers = [];
+
+document.addEventListener("DOMContentLoaded", () => {
+  teacherModal = new bootstrap.Modal(document.getElementById("teacherModal"));
+  document.getElementById("tName").addEventListener("input", (e) => {
+    document.getElementById("tNameCapital").value = e.target.value.toUpperCase();
+  });
+  document.getElementById("teacherSearch").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") loadTeachers();
+  });
+  document.getElementById("teacherForm").addEventListener("submit", saveTeacher);
+  loadTeachers();
+});
+
+async function loadTeachers() {
+  const q = encodeURIComponent(document.getElementById("teacherSearch").value.trim());
+  try {
+    const res = await apiFetch(`/api/teachers?q=${q}`);
+    cachedTeachers = res.teachers || [];
+    const tbody = document.getElementById("teachersTableBody");
+    if (!cachedTeachers.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">No teacher profiles yet. Click <strong>Add Teacher Profile</strong> to create one.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = cachedTeachers.map(t => `
+      <tr>
+        <td><code>${escapeHtml(t.employee_id)}</code></td>
+        <td>
+          <div class="fw-semibold">${escapeHtml(t.teacher_name)}</div>
+          <small class="text-muted">${escapeHtml(t.name_capital)}</small>
+        </td>
+        <td>
+          <div>${escapeHtml(t.designation)}</div>
+          <small class="text-muted">${escapeHtml(t.department)}</small>
+        </td>
+        <td>
+          <div class="small">${escapeHtml(t.institution_name)}</div>
+          <small class="text-muted">HQ: ${escapeHtml(t.head_quarters)}</small>
+        </td>
+        <td>${formatCurrency(t.basic_pay)}</td>
+        <td class="text-end text-nowrap">
+          <a href="/bills/new?teacher_id=${t.id}" class="btn btn-sm btn-outline-primary" title="Create TA Bill for Teacher">
+            <i class="bi bi-file-earmark-plus"></i> New Bill
+          </a>
+          <button class="btn btn-sm btn-outline-dark" onclick="openTeacherModal(${t.id})" title="Edit">
+            <i class="bi bi-pencil"></i>
+          </button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteTeacher(${t.id}, '${escapeHtml(t.teacher_name)}')" title="Delete">
+            <i class="bi bi-trash"></i>
+          </button>
+        </td>
+      </tr>
+    `).join("");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function openTeacherModal(id = null) {
+  document.getElementById("tEditId").value = id || "";
+  document.getElementById("teacherModalTitle").textContent = id ? "Edit Teacher Profile" : "Add Teacher Profile";
+  if (id) {
+    const t = cachedTeachers.find(x => x.id === id);
+    if (!t) return;
+    document.getElementById("tEmpId").value = t.employee_id || "";
+    document.getElementById("tName").value = t.teacher_name || "";
+    document.getElementById("tNameCapital").value = t.name_capital || "";
+    document.getElementById("tDesignation").value = t.designation || "";
+    document.getElementById("tDepartment").value = t.department || "";
+    document.getElementById("tInstitution").value = t.institution_name || DEFAULT_INST;
+    document.getElementById("tHq").value = t.head_quarters || "Palakkad";
+    document.getElementById("tCourseTitle").value = t.course_title || "";
+    document.getElementById("tCourseCode").value = t.course_code || "";
+    document.getElementById("tBasicPay").value = Number(t.basic_pay || 0).toFixed(2);
+    document.getElementById("tAllowance").value = Number(t.allowance || 0).toFixed(2);
+    document.getElementById("tAcIfsc").value = t.ac_ifsc || "";
+    document.getElementById("tBankBranch").value = t.bank_branch || "";
+    document.getElementById("tAddress").value = t.address || "";
+  } else {
+    document.getElementById("teacherForm").reset();
+    document.getElementById("tInstitution").value = DEFAULT_INST;
+    document.getElementById("tHq").value = "Palakkad";
+    document.getElementById("tBasicPay").value = "0.00";
+    document.getElementById("tAllowance").value = "0.00";
+  }
+  teacherModal.show();
+}
+
+async function saveTeacher(e) {
+  e.preventDefault();
+  const id = document.getElementById("tEditId").value;
+  const payload = {
+    employee_id: document.getElementById("tEmpId").value.trim(),
+    teacher_name: document.getElementById("tName").value.trim(),
+    name_capital: document.getElementById("tNameCapital").value.trim().toUpperCase(),
+    designation: document.getElementById("tDesignation").value.trim(),
+    department: document.getElementById("tDepartment").value.trim(),
+    institution_name: document.getElementById("tInstitution").value.trim(),
+    head_quarters: document.getElementById("tHq").value.trim(),
+    course_title: document.getElementById("tCourseTitle").value.trim(),
+    course_code: document.getElementById("tCourseCode").value.trim(),
+    basic_pay: Number(document.getElementById("tBasicPay").value || 0),
+    allowance: Number(document.getElementById("tAllowance").value || 0),
+    ac_ifsc: document.getElementById("tAcIfsc").value.trim(),
+    bank_branch: document.getElementById("tBankBranch").value.trim(),
+    address: document.getElementById("tAddress").value.trim(),
+  };
+
+  try {
+    const res = id
+      ? await apiFetch(`/api/teachers/${id}`, { method: "PUT", body: JSON.stringify(payload) })
+      : await apiFetch("/api/teachers", { method: "POST", body: JSON.stringify(payload) });
+    teacherModal.hide();
+    showToast(res.message, "success");
+    loadTeachers();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function deleteTeacher(id, name) {
+  if (!confirm(`Delete teacher profile for ${name}? Existing bills will retain their saved snapshot.`)) return;
+  try {
+    const res = await apiFetch(`/api/teachers/${id}`, { method: "DELETE" });
+    showToast(res.message, "success");
+    loadTeachers();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+</script>
+{% endblock %}

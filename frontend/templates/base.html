@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}TA Bill Management System — SITTTR Kalamassery{% endblock %}</title>
+  <title>{% block title %}Teacher TA Bill Management System{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
@@ -13,8 +13,8 @@
   <div class="app-wrapper">
     <aside id="appSidebar" class="app-sidebar no-print">
       <div class="sidebar-brand">
-        <div class="brand-code">SITTTR Kalamassery</div>
-        <div class="brand-title">TA/DA Bill Management System</div>
+        <div class="brand-code">GPTC Palakkad &amp; SITTTR</div>
+        <div class="brand-title">Teacher TA Bill Management System</div>
       </div>
 
       <nav class="sidebar-nav">
@@ -24,29 +24,22 @@
               <i class="bi bi-speedometer2"></i> Dashboard
             </a>
           </li>
-          {% if user and user.role == 'teacher' %}
           <li class="nav-item">
             <a class="nav-link {% if active_page == 'new_bill' %}active{% endif %}" href="{{ url_for('bill_new_page') }}">
               <i class="bi bi-file-earmark-plus"></i> New TA/DA Bill
             </a>
           </li>
           <li class="nav-item">
-            <a class="nav-link {% if active_page == 'profile' %}active{% endif %}" href="{{ url_for('teacher_profile_page') }}">
-              <i class="bi bi-person-vcard"></i> Teacher Details
+            <a class="nav-link {% if active_page == 'teachers' %}active{% endif %}" href="{{ url_for('teachers_page') }}">
+              <i class="bi bi-people"></i> Teacher Profiles
             </a>
           </li>
-          {% endif %}
           <li class="nav-item">
             <a class="nav-link {% if active_page == 'bills' %}active{% endif %}" href="{{ url_for('bills_list_page') }}">
-              <i class="bi bi-journal-text"></i> {% if user and user.role == 'admin' %}All Submitted Bills{% else %}My TA/DA Bills{% endif %}
+              <i class="bi bi-journal-text"></i> {% if user and user.role == 'admin' %}All Submitted Bills{% else %}TA/DA Bills{% endif %}
             </a>
           </li>
           {% if user and user.role == 'admin' %}
-          <li class="nav-item">
-            <a class="nav-link {% if active_page == 'new_bill' %}active{% endif %}" href="{{ url_for('bill_new_page') }}">
-              <i class="bi bi-file-earmark-plus"></i> Create TA/DA Bill
-            </a>
-          </li>
           <li class="nav-item">
             <a class="nav-link {% if active_page == 'rates' %}active{% endif %}" href="{{ url_for('admin_rates_page') }}">
               <i class="bi bi-sliders"></i> TA/DA Rate Settings
@@ -87,7 +80,7 @@
           </button>
           <div>
             <h6 class="mb-0 fw-bold text-dark">{% block page_heading %}Dashboard{% endblock %}</h6>
-            <small class="text-muted">State Institute of Technical Teachers Training &amp; Research, Kalamassery</small>
+            <small class="text-muted">Government Polytechnic College, Kodumbu, Palakkad &bull; SITTTR Kalamassery</small>
           </div>
         </div>
         <div class="d-flex align-items-center gap-2">

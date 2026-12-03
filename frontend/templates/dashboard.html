@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — SITTTR TA Bill System{% endblock %}
+{% block title %}Dashboard — Teacher TA Bill System{% endblock %}
 {% block page_heading %}{% if user.role == 'admin' %}Admin Dashboard{% else %}Teacher Dashboard{% endif %}{% endblock %}
 
 {% block header_actions %}
+  <a href="{{ url_for('teachers_page') }}" class="btn btn-sm btn-outline-primary">
+    <i class="bi bi-people me-1"></i> Teacher Profiles
+  </a>
   <a href="{{ url_for('bill_new_page') }}" class="btn btn-sm btn-navy">
     <i class="bi bi-plus-circle me-1"></i> New TA/DA Bill
   </a>
@@ -10,60 +13,91 @@
 
 {% block content %}
 <div class="row g-3 mb-4">
-  <div class="col-sm-6 col-xl">
+  <div class="col-sm-6 col-xl-2">
     <div class="kpi-card">
-      <div class="kpi-label">Total TA Bills</div>
+      <div class="kpi-label">Total Bills</div>
       <div class="kpi-value" id="kpiTotalBills">0</div>
     </div>
   </div>
-  <div class="col-sm-6 col-xl">
+  <div class="col-sm-6 col-xl-2">
     <div class="kpi-card kpi-pending">
       <div class="kpi-label">Pending Bills</div>
       <div class="kpi-value text-warning" id="kpiPendingBills">0</div>
     </div>
   </div>
-  <div class="col-sm-6 col-xl">
+  <div class="col-sm-6 col-xl-2">
     <div class="kpi-card kpi-approved">
       <div class="kpi-label">Approved Bills</div>
       <div class="kpi-value text-success" id="kpiApprovedBills">0</div>
     </div>
   </div>
-  <div class="col-sm-6 col-xl">
+  <div class="col-sm-6 col-xl-2">
     <div class="kpi-card kpi-rejected">
       <div class="kpi-label">Rejected Bills</div>
       <div class="kpi-value text-danger" id="kpiRejectedBills">0</div>
     </div>
   </div>
-  <div class="col-sm-12 col-xl">
+  <div class="col-sm-6 col-xl-2">
     <div class="kpi-card kpi-amount">
-      <div class="kpi-label">Total TA/DA Amount</div>
-      <div class="kpi-value" id="kpiTotalAmount">₹ 0.00</div>
+      <div class="kpi-label">This Month (<span id="kpiCurMonth"></span>)</div>
+      <div class="kpi-value" style="font-size: 1.35rem;" id="kpiMonthlyAmount">₹ 0.00</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="kpi-card kpi-amount">
+      <div class="kpi-label">Total Expenditure</div>
+      <div class="kpi-value" style="font-size: 1.35rem;" id="kpiTotalAmount">₹ 0.00</div>
     </div>
   </div>
 </div>
 
-<div class="gov-card">
-  <div class="gov-card-header">
-    <span><i class="bi bi-clock-history me-2"></i>Recent Bill Submissions</span>
-    <a href="{{ url_for('bills_list_page') }}" class="btn btn-sm btn-outline-primary">View All Bills</a>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="gov-card h-100">
+      <div class="gov-card-header">
+        <span><i class="bi bi-clock-history me-2"></i>Recent Bill Submissions</span>
+        <a href="{{ url_for('bills_list_page') }}" class="btn btn-sm btn-outline-primary">View All Bills</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Bill No.</th>
+              <th>Teacher Name</th>
+              <th>Distance</th>
+              <th>Payable (₹)</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="recentBillsBody">
+            <tr><td colspan="6" class="text-center text-muted py-4">Loading bills...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light">
-        <tr>
-          <th>Bill No.</th>
-          <th>Teacher Name</th>
-          <th>Course Title &amp; Code</th>
-          <th>Total (₹)</th>
-          <th>Status</th>
-          <th>Updated</th>
-          <th class="text-end">Actions</th>
-        </tr>
-      </thead>
-      <tbody id="recentBillsBody">
-        <tr><td colspan="7" class="text-center text-muted py-4">Loading bills...</td></tr>
-      </tbody>
-    </table>
+
+  <div class="col-lg-4">
+    <div class="gov-card h-100">
+      <div class="gov-card-header">
+        <span><i class="bi bi-calendar3 me-2"></i>Monthly Expenditure</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Month</th>
+              <th class="text-center">Bills</th>
+              <th class="text-end">Expenditure (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="monthlyBreakdownBody">
+            <tr><td colspan="3" class="text-center text-muted py-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}
@@ -78,35 +112,49 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("kpiPendingBills").textContent = s.pending_bills;
     document.getElementById("kpiApprovedBills").textContent = s.approved_bills;
     document.getElementById("kpiRejectedBills").textContent = s.rejected_bills;
+    document.getElementById("kpiCurMonth").textContent = s.current_month || "";
+    document.getElementById("kpiMonthlyAmount").textContent = formatCurrency(s.monthly_expenditure);
     document.getElementById("kpiTotalAmount").textContent = formatCurrency(s.total_amount);
 
     const tbody = document.getElementById("recentBillsBody");
     if (!data.recent_bills.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No TA/DA bills found yet. Click <strong>New TA/DA Bill</strong> to create one.</td></tr>`;
-      return;
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">No TA/DA bills found yet. Click <strong>New TA/DA Bill</strong> to create one.</td></tr>`;
+    } else {
+      tbody.innerHTML = data.recent_bills.map(b => `
+        <tr>
+          <td class="fw-semibold text-nowrap">${escapeHtml(b.bill_number)}</td>
+          <td>
+            <div>${escapeHtml(b.name_capital || b.teacher_full_name)}</div>
+            <small class="text-muted">${escapeHtml(b.department || b.course_code || "")}</small>
+          </td>
+          <td>${Number(b.total_distance || 0).toFixed(2)} km</td>
+          <td class="fw-semibold">${formatCurrency(b.final_payable_amount || b.grand_total)}</td>
+          <td>${statusBadgeHtml(b.status)}</td>
+          <td class="text-end text-nowrap">
+            <a href="/bills/${b.id}/view" class="btn btn-sm btn-outline-secondary" title="Preview / Print">
+              <i class="bi bi-eye"></i>
+            </a>
+            <a href="/api/bills/${b.id}/pdf" class="btn btn-sm btn-outline-primary" title="Download PDF">
+              <i class="bi bi-file-earmark-pdf"></i>
+            </a>
+          </td>
+        </tr>
+      `).join("");
     }
 
-    tbody.innerHTML = data.recent_bills.map(b => `
-      <tr>
-        <td class="fw-semibold">${escapeHtml(b.bill_number)}</td>
-        <td>${escapeHtml(b.name_capital || b.teacher_full_name)}</td>
-        <td>
-          <div>${escapeHtml(b.course_title || "-")}</div>
-          <small class="text-muted">${escapeHtml(b.course_code || "")}</small>
-        </td>
-        <td class="fw-semibold">${formatCurrency(b.grand_total)}</td>
-        <td>${statusBadgeHtml(b.status)}</td>
-        <td><small class="text-muted">${escapeHtml(b.updated_at || "")}</small></td>
-        <td class="text-end text-nowrap">
-          <a href="/bills/${b.id}/view" class="btn btn-sm btn-outline-secondary" title="Preview / Print / PDF">
-            <i class="bi bi-eye"></i>
-          </a>
-          <a href="/api/bills/${b.id}/pdf" class="btn btn-sm btn-outline-primary" title="Download PDF">
-            <i class="bi bi-file-earmark-pdf"></i>
-          </a>
-        </td>
-      </tr>
-    `).join("");
+    const mBody = document.getElementById("monthlyBreakdownBody");
+    const months = data.monthly_breakdown || [];
+    if (!months.length) {
+      mBody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No monthly data yet.</td></tr>`;
+    } else {
+      mBody.innerHTML = months.map(m => `
+        <tr>
+          <td class="fw-semibold">${escapeHtml(m.month)}</td>
+          <td class="text-center">${m.bill_count}</td>
+          <td class="text-end fw-semibold">${formatCurrency(m.total_expenditure)}</td>
+        </tr>
+      `).join("");
+    }
   } catch (err) {
     showToast(err.message, "danger");
   }

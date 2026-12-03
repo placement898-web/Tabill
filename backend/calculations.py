@@ -17,88 +17,218 @@ def _round2(val):
     return float(Decimal(str(val)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-def _geocode_station(station_name: str):
-    """Geocode a station/town name via OpenStreetMap Nominatim."""
-    query = station_name.strip()
+def _geocode_nominatim(place_name: str):
+    """Geocode a place name using OpenStreetMap Nominatim."""
+    query = place_name.strip()
     if "india" not in query.lower():
         query = f"{query}, India"
     resp = requests.get(
         Config.NOMINATIM_URL,
-        params={"q": query, "format": "json", "limit": 1},
-        headers={"User-Agent": "SITTTR-Kalamassery-TA-Bill-System/1.0"},
+        params={"q": query, "format": "json", "limit": 1, "addressdetails": 1},
+        headers={"User-Agent": "GPTC-Palakkad-SITTTR-TA-Bill-System/2.0"},
         timeout=Config.DISTANCE_API_TIMEOUT,
     )
     resp.raise_for_status()
     data = resp.json()
     if not data:
         return None
-    return float(data[0]["lat"]), float(data[0]["lon"])
+    return {
+        "lat": float(data[0]["lat"]),
+        "lon": float(data[0]["lon"]),
+        "display_name": data[0].get("display_name", place_name),
+    }
 
 
-def calculate_distance_km(departure_station: str, arrival_station: str):
+def _google_routes_distance_km(origin: str, destination: str):
+    """Compute actual road distance using Google Maps Routes API when API key is configured."""
+    if not Config.GOOGLE_MAPS_API_KEY:
+        return None
+    resp = requests.post(
+        Config.GOOGLE_ROUTES_URL,
+        headers={
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": Config.GOOGLE_MAPS_API_KEY,
+            "X-Goog-FieldMask": "routes.distanceMeters,routes.duration",
+        },
+        json={
+            "origin": {"address": origin},
+            "destination": {"address": destination},
+            "travelMode": "DRIVE",
+            "routingPreference": "TRAFFIC_UNAWARE",
+            "units": "METRIC",
+        },
+        timeout=Config.DISTANCE_API_TIMEOUT,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    routes = data.get("routes") or []
+    if not routes or "distanceMeters" not in routes[0]:
+        return None
+    return _round2(routes[0]["distanceMeters"] / 1000.0)
+
+
+def suggest_locations(query_text: str):
+    """Return destination autocomplete suggestions via Google Places or Nominatim."""
+    q = (query_text or "").strip()
+    if len(q) < 3:
+        return []
+
+    if Config.GOOGLE_MAPS_API_KEY:
+        try:
+            resp = requests.post(
+                Config.GOOGLE_PLACES_AUTOCOMPLETE_URL,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Goog-Api-Key": Config.GOOGLE_MAPS_API_KEY,
+                },
+                json={
+                    "input": q,
+                    "includedRegionCodes": ["in"],
+                },
+                timeout=Config.DISTANCE_API_TIMEOUT,
+            )
+            resp.raise_for_status()
+            preds = resp.json().get("suggestions") or []
+            results = []
+            for item in preds[:6]:
+                text = (item.get("placePrediction") or {}).get("text", {}).get("text")
+                if text:
+                    results.append(text)
+            if results:
+                return results
+        except Exception:
+            pass
+
+    try:
+        resp = requests.get(
+            Config.NOMINATIM_URL,
+            params={"q": f"{q}, Kerala, India" if "india" not in q.lower() else q, "format": "json", "limit": 6},
+            headers={"User-Agent": "GPTC-Palakkad-SITTTR-TA-Bill-System/2.0"},
+            timeout=Config.DISTANCE_API_TIMEOUT,
+        )
+        resp.raise_for_status()
+        return [item.get("display_name") for item in (resp.json() or []) if item.get("display_name")]
+    except Exception:
+        return []
+
+
+def calculate_distance_km(departure_station: str, arrival_station: str, trip_type: str = "one_way"):
     """
-    Calculate driving distance in KM using Nominatim + OSRM public API.
-    Returns dict: {available, distance_km, source, message}.
-    Gracefully reports unavailable when offline or stations cannot be geocoded.
+    Calculate real road distance in KM using Google Maps Routes API (when configured)
+    or OpenStreetMap Nominatim + OSRM driving route API.
+    Never returns random, fixed, or straight-line distances.
     """
-    dep = (departure_station or "").strip()
+    dep = (departure_station or "").strip() or Config.DEFAULT_ORIGIN
     arr = (arrival_station or "").strip()
-    if not dep or not arr:
+    trip = "round_trip" if (trip_type or "").strip().lower() == "round_trip" else "one_way"
+
+    if not arr:
         return {
             "available": False,
+            "one_way_km": None,
             "distance_km": None,
+            "trip_type": trip,
             "source": "none",
-            "message": "Both departure and arrival stations are required.",
+            "message": "Destination location is required to calculate road distance.",
         }
+
     if dep.lower() == arr.lower():
         return {
             "available": True,
+            "one_way_km": 0.0,
             "distance_km": 0.0,
+            "trip_type": trip,
             "source": "same_station",
-            "message": "Same departure and arrival station.",
+            "message": "Origin and destination are the same.",
         }
 
+    # 1. Try Google Maps Routes API if GOOGLE_MAPS_API_KEY is configured
+    if Config.GOOGLE_MAPS_API_KEY:
+        try:
+            one_way_km = _google_routes_distance_km(dep, arr)
+            if one_way_km is not None:
+                effective_km = _round2(one_way_km * 2.0) if trip == "round_trip" else one_way_km
+                return {
+                    "available": True,
+                    "one_way_km": one_way_km,
+                    "distance_km": effective_km,
+                    "trip_type": trip,
+                    "source": "google_routes",
+                    "message": (
+                        f"Google Routes road distance: {one_way_km:.2f} km one-way"
+                        + (f" ({effective_km:.2f} km round-trip)" if trip == "round_trip" else "")
+                    ),
+                }
+        except Exception:
+            # Fall through to OSRM if Google Routes fails
+            pass
+
+    # 2. OpenStreetMap Nominatim geocoding + OSRM driving road-route API
     try:
-        coord_a = _geocode_station(dep)
-        coord_b = _geocode_station(arr)
-        if not coord_a or not coord_b:
+        origin_geo = _geocode_nominatim(dep)
+        if not origin_geo:
             return {
                 "available": False,
+                "one_way_km": None,
                 "distance_km": None,
-                "source": "manual_fallback",
-                "message": "Could not locate one or both stations automatically. Please enter distance manually.",
+                "trip_type": trip,
+                "source": "geocode_not_found",
+                "message": f"Starting location could not be found: '{dep}'. Please check the name or enter KM manually.",
+            }
+        dest_geo = _geocode_nominatim(arr)
+        if not dest_geo:
+            return {
+                "available": False,
+                "one_way_km": None,
+                "distance_km": None,
+                "trip_type": trip,
+                "source": "geocode_not_found",
+                "message": f"Destination could not be found: '{arr}'. Please refine the destination or enter KM manually.",
             }
 
-        route_url = f"{Config.OSRM_URL}/{coord_a[1]},{coord_a[0]};{coord_b[1]},{coord_b[0]}"
+        route_url = (
+            f"{Config.OSRM_URL}/{origin_geo['lon']},{origin_geo['lat']};"
+            f"{dest_geo['lon']},{dest_geo['lat']}"
+        )
         route_resp = requests.get(
             route_url,
             params={"overview": "false"},
-            headers={"User-Agent": "SITTTR-Kalamassery-TA-Bill-System/1.0"},
+            headers={"User-Agent": "GPTC-Palakkad-SITTTR-TA-Bill-System/2.0"},
             timeout=Config.DISTANCE_API_TIMEOUT,
         )
         route_resp.raise_for_status()
-        route_json = route_resp.json()
-        routes = route_json.get("routes") or []
+        routes = (route_resp.json() or {}).get("routes") or []
         if not routes:
             return {
                 "available": False,
+                "one_way_km": None,
                 "distance_km": None,
-                "source": "manual_fallback",
-                "message": "No route found between the stations. Please enter distance manually.",
+                "trip_type": trip,
+                "source": "route_not_found",
+                "message": "No driving road route found between the selected locations. Please enter KM manually.",
             }
-        km = _round2(routes[0]["distance"] / 1000.0)
+
+        one_way_km = _round2(routes[0]["distance"] / 1000.0)
+        effective_km = _round2(one_way_km * 2.0) if trip == "round_trip" else one_way_km
         return {
             "available": True,
-            "distance_km": km,
+            "one_way_km": one_way_km,
+            "distance_km": effective_km,
+            "trip_type": trip,
             "source": "osrm",
-            "message": f"Road distance calculated via OpenStreetMap/OSRM: {km:.2f} km",
+            "message": (
+                f"OSRM road distance: {one_way_km:.2f} km one-way"
+                + (f" ({effective_km:.2f} km round-trip)" if trip == "round_trip" else "")
+            ),
         }
     except Exception:
         return {
             "available": False,
+            "one_way_km": None,
             "distance_km": None,
-            "source": "manual_fallback",
-            "message": "Automatic distance API unavailable. Please enter distance (KM) manually.",
+            "trip_type": trip,
+            "source": "api_unavailable",
+            "message": "Road routing API is unavailable right now. Please enter distance (KM) manually.",
         }
 
 
@@ -113,24 +243,36 @@ def compute_duration_hours(dep_date: str, dep_time: str, arr_date: str, arr_time
         return 0.0
 
 
+def get_approved_default_rate_per_km(rates: list) -> float:
+    """Return the Admin-configured Approved Rate Per KM."""
+    for r in rates:
+        if r.get("is_active") and r.get("rate_key") == "APPROVED_RATE_PER_KM":
+            return _to_float(r.get("rate_value"), 0.0)
+    return 0.0
+
+
 def match_fare_rate(rates, mode_of_journey: str, basic_pay: float) -> float:
-    """Find best matching configurable fare_per_km rate from admin settings."""
+    """Find best matching configurable fare_per_km rate, falling back to APPROVED_RATE_PER_KM."""
     mode_lower = (mode_of_journey or "").strip().lower()
     active_fares = [
         r for r in rates
         if r.get("is_active") and r.get("category") == "fare_per_km"
         and _to_float(r.get("min_basic_pay")) <= basic_pay <= _to_float(r.get("max_basic_pay"), 9999999.99)
     ]
-    # Exact match first
+    matched_rate = 0.0
     for r in active_fares:
         if (r.get("mode_name") or "").strip().lower() == mode_lower:
-            return _to_float(r.get("rate_value"))
-    # Substring match (e.g., 'Rail' in 'Rail (2nd AC)' or 'Road' in 'Road (Bus)')
-    for r in active_fares:
-        m = (r.get("mode_name") or "").strip().lower()
-        if m and (m in mode_lower or mode_lower in m):
-            return _to_float(r.get("rate_value"))
-    return 0.0
+            matched_rate = _to_float(r.get("rate_value"))
+            break
+    if matched_rate == 0.0:
+        for r in active_fares:
+            m = (r.get("mode_name") or "").strip().lower()
+            if m and (m in mode_lower or mode_lower in m):
+                matched_rate = _to_float(r.get("rate_value"))
+                break
+    if matched_rate > 0.0:
+        return matched_rate
+    return get_approved_default_rate_per_km(rates)
 
 
 def match_incidental_rate(rates, mode_of_journey: str, basic_pay: float) -> float:
@@ -166,7 +308,6 @@ def calculate_da_from_rates(rates, duration_hours: float, basic_pay: float) -> f
     if not slabs:
         return 0.0
 
-    # Identify full-day slab (max_hours >= 24) and shorter slabs
     full_day_slabs = [s for s in slabs if _to_float(s.get("max_hours")) >= 24.0]
     full_day_rate = max((_to_float(s.get("rate_value")) for s in full_day_slabs), default=0.0)
 
@@ -189,8 +330,18 @@ def calculate_da_from_rates(rates, duration_hours: float, basic_pay: float) -> f
 
 
 def calculate_journey_row(row: dict, rates: list, basic_pay: float) -> dict:
-    """Validate and compute fare, incidental expenses, DA, and total for a single journey row."""
-    distance_km = max(0.0, _round2(_to_float(row.get("distance_km"), 0.0)))
+    """Validate and compute one-way/round-trip KM, fare, incidental expenses, DA, and total."""
+    trip_type = "round_trip" if str(row.get("trip_type") or "").strip().lower() == "round_trip" else "one_way"
+
+    one_way_input = row.get("one_way_km")
+    dist_input = row.get("distance_km")
+    if one_way_input is not None and str(one_way_input).strip() != "":
+        one_way_km = max(0.0, _round2(_to_float(one_way_input, 0.0)))
+        distance_km = _round2(one_way_km * 2.0) if trip_type == "round_trip" else one_way_km
+    else:
+        distance_km = max(0.0, _round2(_to_float(dist_input, 0.0)))
+        one_way_km = _round2(distance_km / 2.0) if trip_type == "round_trip" else distance_km
+
     no_of_journeys = max(1.0, _round2(_to_float(row.get("no_of_journeys"), 1.0)))
     mode = (row.get("mode_of_journey") or "").strip()
 
@@ -203,7 +354,6 @@ def calculate_journey_row(row: dict, rates: list, basic_pay: float) -> dict:
         fare_rate = match_fare_rate(rates, mode, basic_pay)
         fare_amount = _round2(distance_km * fare_rate * no_of_journeys)
 
-    # Incidental expenses: either entered directly or computed if rate configured and user didn't enter custom
     inc_input = row.get("incidental_expenses")
     if inc_input is not None and str(inc_input).strip() != "" and _to_float(inc_input) > 0:
         incidental_expenses = max(0.0, _round2(_to_float(inc_input, 0.0)))
@@ -232,7 +382,10 @@ def calculate_journey_row(row: dict, rates: list, basic_pay: float) -> dict:
         "arrival_station": (row.get("arrival_station") or "").strip(),
         "arrival_date": str(row.get("arrival_date") or "").strip(),
         "arrival_time": str(row.get("arrival_time") or "").strip()[:5],
+        "trip_type": trip_type,
+        "one_way_km": one_way_km,
         "distance_km": distance_km,
+        "distance_source": (row.get("distance_source") or "manual").strip()[:40],
         "mode_of_journey": mode,
         "no_of_journeys": no_of_journeys,
         "fare_amount": fare_amount,
@@ -287,7 +440,7 @@ def _indian_int_words(n: int) -> str:
 
 
 def amount_to_indian_words(amount: float) -> str:
-    """Convert numeric INR amount to Indian English words (without leading 'Rupees' or trailing 'only')."""
+    """Convert numeric INR amount to Indian English words."""
     val = Decimal(str(_round2(max(0.0, _to_float(amount, 0.0)))))
     rupees = int(val)
     paise = int((val - rupees) * 100)

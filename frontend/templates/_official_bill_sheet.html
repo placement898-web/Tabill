@@ -109,7 +109,7 @@
             <td class="center-cell">{% if j.arrival_date %}{{ j.arrival_date[8:10] }}-{{ j.arrival_date[5:7] }}-{{ j.arrival_date[0:4] }}{% endif %}</td>
             <td class="center-cell">{{ j.arrival_time }}</td>
             <td class="num-cell">{{ "%.2f"|format(j.distance_km) }}</td>
-            <td class="center-cell">{{ j.mode_of_journey }}{% if j.no_of_journeys and j.no_of_journeys > 1 %} (x{{ "%g"|format(j.no_of_journeys) }}){% endif %}</td>
+            <td class="center-cell">{{ j.mode_of_journey }}{% if j.no_of_journeys and j.no_of_journeys > 1 %} (x{{ "%g"|format(j.no_of_journeys) }}){% endif %}{% if j.trip_type == 'round_trip' %} (RT ×2){% endif %}</td>
             <td class="num-cell">{{ "%.2f"|format(j.fare_amount) }}</td>
             <td class="num-cell">{{ "%.2f"|format(j.incidental_expenses) }}</td>
             <td class="num-cell">{{ "%.2f"|format(j.da_for_halt) }}</td>
@@ -162,6 +162,12 @@
       </tbody>
     </table>
 
+    <div id="previewAllowDedLine" class="small fw-bold mt-1" style="{% if not bill or (not bill.other_allowances and not bill.deductions) %}display:none;{% endif %}">
+      {% if bill and (bill.other_allowances or bill.deductions) %}
+      Travel Total: ₹ {{ "%.2f"|format(bill.grand_total) }} | Other Allowances: +₹ {{ "%.2f"|format(bill.other_allowances) }} | Deductions: -₹ {{ "%.2f"|format(bill.deductions) }} | Net Payable: ₹ {{ "%.2f"|format(bill.final_payable_amount) }}
+      {% endif %}
+    </div>
+
     <div class="bill-cert-section">
       <div class="bill-cert-line">
         Certified that I have performed journey from
@@ -190,7 +196,7 @@
         <div class="bill-receipt-text">
           Received from the Joint Director, State Institute of Technical Teachers Training &amp;<br />
           Research, Kalamassery An amount of ₹
-          <span class="dotted-fill short" data-preview="grand_total">{{ "%.2f"|format(bill.grand_total) if bill else '0.00' }}</span>/-
+          <span class="dotted-fill short" data-preview="grand_total">{{ "%.2f"|format(bill.final_payable_amount or bill.grand_total) if bill else '0.00' }}</span>/-
           (Rupees <span class="dotted-fill wide" data-preview="amount_in_words">{{ bill.amount_in_words if bill else 'Zero' }}</span> only) being<br />
           My TA &amp; DA for attending the Faculty Development Programme mentioned above.
         </div>

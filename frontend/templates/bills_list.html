@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}TA/DA Bills — SITTTR TA Bill System{% endblock %}
-{% block page_heading %}{% if user.role == 'admin' %}All TA/DA Bills{% else %}My TA/DA Bills{% endif %}{% endblock %}
+{% block title %}TA/DA Bills — Teacher TA Bill System{% endblock %}
+{% block page_heading %}{% if user.role == 'admin' %}All TA/DA Bills{% else %}TA/DA Bills{% endif %}{% endblock %}
 
 {% block header_actions %}
   <a href="{{ url_for('bill_new_page') }}" class="btn btn-sm btn-navy">
@@ -12,13 +12,13 @@
 <div class="gov-card mb-3">
   <div class="card-body">
     <div class="row g-2 align-items-end">
-      <div class="col-md-5">
-        <label class="form-label small fw-semibold mb-1" for="searchInput">Search by Teacher Name, Bill Number, or Course</label>
-        <input type="text" class="form-control" id="searchInput" placeholder="e.g., SITTTR/TA/2026 or Teacher Name..." />
-      </div>
       <div class="col-md-3">
-        <label class="form-label small fw-semibold mb-1" for="statusFilter">Filter Status</label>
-        <select class="form-select" id="statusFilter">
+        <label class="form-label small fw-semibold mb-1" for="searchInput">Teacher Name / Emp ID / Bill No.</label>
+        <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Search..." />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1" for="statusFilter">Status</label>
+        <select class="form-select form-select-sm" id="statusFilter">
           <option value="">All Statuses</option>
           <option value="draft">Draft</option>
           <option value="submitted">Pending Approval</option>
@@ -27,36 +27,44 @@
         </select>
       </div>
       <div class="col-md-2">
-        <button class="btn btn-navy w-100" type="button" onclick="loadBills()">
-          <i class="bi bi-search me-1"></i> Search
-        </button>
+        <label class="form-label small fw-semibold mb-1" for="monthFilter">Filter Month</label>
+        <input type="month" class="form-control form-control-sm" id="monthFilter" />
       </div>
       <div class="col-md-2">
-        <button class="btn btn-outline-secondary w-100" type="button" onclick="resetFilters()">
-          Reset
+        <label class="form-label small fw-semibold mb-1" for="fromDateFilter">From Date</label>
+        <input type="date" class="form-control form-control-sm" id="fromDateFilter" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1" for="toDateFilter">To Date</label>
+        <input type="date" class="form-control form-control-sm" id="toDateFilter" />
+      </div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-sm btn-navy w-100" type="button" onclick="loadBills()" title="Apply Filters">
+          <i class="bi bi-search"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" onclick="resetFilters()" title="Reset">
+          <i class="bi bi-x-lg"></i>
         </button>
       </div>
     </div>
   </div>
 </div>
 
-{% if user.role == 'admin' %}
 <div class="alert alert-light border d-flex justify-content-between align-items-center mb-3">
   <div><i class="bi bi-calculator me-2 text-primary"></i><strong>Filtered Total Expenditure:</strong> <span id="filteredTotalAmt" class="fw-bold text-primary">₹ 0.00</span></div>
   <div class="small text-muted"><span id="filteredCount">0</span> bill(s) listed</div>
 </div>
-{% endif %}
 
 <div class="gov-card">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
       <thead class="table-light">
         <tr>
-          <th>Bill Number</th>
-          <th>Teacher Name</th>
-          <th>Course</th>
-          <th>Fare / Incidental / DA</th>
-          <th>Grand Total (₹)</th>
+          <th>Bill No. &amp; Date</th>
+          <th>Teacher &amp; Dept</th>
+          <th>Distance</th>
+          <th>Breakdown (₹)</th>
+          <th>Payable (₹)</th>
           <th>Status &amp; Remarks</th>
           <th class="text-end">Actions</th>
         </tr>
@@ -100,29 +108,36 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("searchInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") loadBills();
   });
-  document.getElementById("statusFilter").addEventListener("change", loadBills);
+  for (const id of ["statusFilter", "monthFilter", "fromDateFilter", "toDateFilter"]) {
+    document.getElementById(id).addEventListener("change", loadBills);
+  }
   loadBills();
 });
 
 function resetFilters() {
   document.getElementById("searchInput").value = "";
   document.getElementById("statusFilter").value = "";
+  document.getElementById("monthFilter").value = "";
+  document.getElementById("fromDateFilter").value = "";
+  document.getElementById("toDateFilter").value = "";
   loadBills();
 }
 
 async function loadBills() {
   const q = encodeURIComponent(document.getElementById("searchInput").value.trim());
   const status = encodeURIComponent(document.getElementById("statusFilter").value);
+  const month = encodeURIComponent(document.getElementById("monthFilter").value);
+  const fromDate = encodeURIComponent(document.getElementById("fromDateFilter").value);
+  const toDate = encodeURIComponent(document.getElementById("toDateFilter").value);
+
   try {
-    const res = await apiFetch(`/api/bills?q=${q}&status=${status}`);
+    const res = await apiFetch(`/api/bills?q=${q}&status=${status}&month=${month}&from_date=${fromDate}&to_date=${toDate}`);
     const bills = res.bills || [];
     const tbody = document.getElementById("billsTableBody");
 
-    if (IS_ADMIN) {
-      const total = bills.reduce((acc, b) => acc + (b.status !== "rejected" ? Number(b.grand_total || 0) : 0), 0);
-      document.getElementById("filteredTotalAmt").textContent = formatCurrency(total);
-      document.getElementById("filteredCount").textContent = bills.length;
-    }
+    const total = bills.reduce((acc, b) => acc + (b.status !== "rejected" ? Number(b.final_payable_amount || b.grand_total || 0) : 0), 0);
+    document.getElementById("filteredTotalAmt").textContent = formatCurrency(total);
+    document.getElementById("filteredCount").textContent = bills.length;
 
     if (!bills.length) {
       tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No matching TA/DA bills found.</td></tr>`;
@@ -148,20 +163,20 @@ async function loadBills() {
 
       return `
         <tr>
-          <td class="fw-semibold text-nowrap">${escapeHtml(b.bill_number)}</td>
+          <td>
+            <div class="fw-semibold text-nowrap">${escapeHtml(b.bill_number)}</div>
+            <small class="text-muted">${escapeHtml(formatDateDMY(b.bill_date || ""))}</small>
+          </td>
           <td>
             <div class="fw-semibold">${escapeHtml(b.name_capital || b.teacher_full_name)}</div>
-            <small class="text-muted">${escapeHtml(b.designation || "")}</small>
+            <small class="text-muted">${escapeHtml(b.department || b.designation || "")}</small>
           </td>
-          <td>
-            <div>${escapeHtml(b.course_title || "-")}</div>
-            <small class="text-muted">${escapeHtml(b.course_code || "")}</small>
-          </td>
+          <td class="text-nowrap">${Number(b.total_distance || 0).toFixed(2)} km</td>
           <td class="small">
-            Fare: ${Number(b.total_fare || 0).toFixed(2)}<br/>
-            Inc: ${Number(b.total_incidental || 0).toFixed(2)} | DA: ${Number(b.total_da || 0).toFixed(2)}
+            TA: ${Number(b.total_fare || 0).toFixed(2)} | DA: ${Number(b.total_da || 0).toFixed(2)}<br/>
+            Add: ${Number(b.other_allowances || 0).toFixed(2)} | Ded: ${Number(b.deductions || 0).toFixed(2)}
           </td>
-          <td class="fw-bold text-nowrap">${formatCurrency(b.grand_total)}</td>
+          <td class="fw-bold text-nowrap">${formatCurrency(b.final_payable_amount || b.grand_total)}</td>
           <td>
             ${statusBadgeHtml(b.status)}
             ${b.admin_remarks ? `<div class="small text-muted mt-1">${escapeHtml(b.admin_remarks)}</div>` : ""}
